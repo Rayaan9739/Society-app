@@ -6,6 +6,7 @@ import GraphPage from "./GraphPage";
 import Stocks from "./Stocks";
 import Footer from "./Footer";
 import Sales from "./Sales";
+import ProfessionalDashboard from "./ProfessionalDashboard";
 import { productsAPI, totalsAPI, graphHistoryAPI, healthCheck } from "./services/api";
 import axiosInstance from "./services/axiosConfig";
 
@@ -216,6 +217,7 @@ function App() {
         category: newProduct.category,
         price: parseFloat(newProduct.price),
         quantity: parseInt(newProduct.quantity),
+        gst: parseFloat(newProduct.gst || 18),
         img: newProduct.img || "/image/default-product.png",
       };
 
@@ -269,6 +271,7 @@ function App() {
         category: updatedData.category,
         price: updatedData.price,
         quantity: updatedData.quantity,
+        gst: updatedData.gst,
         upi_sales: updatedData.upi_sales || 0,
         cash_sales: updatedData.cash_sales || 0,
         img: updatedData.img
@@ -575,6 +578,7 @@ function App() {
               path="/sales"
               element={<Sales products={products} totals={totals} />}
             />
+            <Route path="/dashboard" element={<ProfessionalDashboard />} />
           </Routes>
         </main>
 

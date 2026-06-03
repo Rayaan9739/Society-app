@@ -1,5 +1,5 @@
-import { useRef, useEffect } from 'react';
-import { Renderer, Program, Mesh, Triangle, Vec2 } from 'ogl';
+import { useRef, useEffect } from "react";
+import { Renderer, Program, Mesh, Triangle, Vec2 } from "ogl";
 
 const vertex = `
 attribute vec2 position;
@@ -80,10 +80,10 @@ export default function DarkVeil({
   speed = 0.3,
   scanlineFrequency = 2.0,
   warpAmount = 0.2,
-  resolutionScale = 1
+  resolutionScale = 1,
 }) {
   const ref = useRef(null);
-  
+
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
@@ -93,7 +93,7 @@ export default function DarkVeil({
 
     const renderer = new Renderer({
       dpr: Math.min(window.devicePixelRatio, 2),
-      canvas
+      canvas,
     });
 
     const gl = renderer.gl;
@@ -109,8 +109,8 @@ export default function DarkVeil({
         uNoise: { value: noiseIntensity },
         uScan: { value: scanlineIntensity },
         uScanFreq: { value: scanlineFrequency },
-        uWarp: { value: warpAmount }
-      }
+        uWarp: { value: warpAmount },
+      },
     });
 
     const mesh = new Mesh(gl, { geometry, program });
@@ -123,14 +123,15 @@ export default function DarkVeil({
       program.uniforms.uResolution.value.set(w, h);
     };
 
-    window.addEventListener('resize', resize);
+    window.addEventListener("resize", resize);
     resize();
 
     const start = performance.now();
     let frameId;
 
     const animate = () => {
-      program.uniforms.uTime.value = ((performance.now() - start) / 1000) * speed;
+      program.uniforms.uTime.value =
+        ((performance.now() - start) / 1000) * speed;
       renderer.render({ scene: mesh });
       frameId = requestAnimationFrame(animate);
     };
@@ -139,15 +140,23 @@ export default function DarkVeil({
 
     return () => {
       cancelAnimationFrame(frameId);
-      window.removeEventListener('resize', resize);
+      window.removeEventListener("resize", resize);
     };
-  }, [hueShift, noiseIntensity, scanlineIntensity, speed, scanlineFrequency, warpAmount, resolutionScale]);
+  }, [
+    hueShift,
+    noiseIntensity,
+    scanlineIntensity,
+    speed,
+    scanlineFrequency,
+    warpAmount,
+    resolutionScale,
+  ]);
 
   return (
-    <canvas 
-      ref={ref} 
+    <canvas
+      ref={ref}
       className="fixed inset-0 w-full h-full -z-10"
-      style={{ position: 'fixed', top: 0, left: 0 }}
+      style={{ position: "fixed", top: 0, left: 0 }}
     />
   );
 }

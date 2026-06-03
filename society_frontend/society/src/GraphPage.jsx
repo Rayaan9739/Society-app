@@ -1,18 +1,30 @@
 import React, { useState, useMemo } from "react";
-import { Doughnut } from "react-chartjs-2";
+import { Doughnut, Line, Bar } from "react-chartjs-2";
 import {
   Chart as ChartJS,
   ArcElement,
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  BarElement,
   Title,
   Tooltip,
   Legend,
+  Filler,
 } from "chart.js";
 
 ChartJS.register(
   ArcElement,
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  BarElement,
   Title,
   Tooltip,
-  Legend
+  Legend,
+  Filler
 );
 
 function GraphPage({ totals, products, onClearData, graphHistory, onSaveGraph }) {
@@ -22,6 +34,8 @@ function GraphPage({ totals, products, onClearData, graphHistory, onSaveGraph })
   const [graphType, setGraphType] = useState("sales");
   const [showAllProducts, setShowAllProducts] = useState(false);
   const [isRefreshed, setIsRefreshed] = useState(false);
+  const [chartType, setChartType] = useState("doughnut"); // doughnut | line | bar
+  const [activeTab, setActiveTab] = useState("live"); // live | historical | saved
   
   const safeTotals = totals || { UPI: 0, CASH: 0 };
   const safeProducts = products || [];
@@ -299,66 +313,228 @@ function GraphPage({ totals, products, onClearData, graphHistory, onSaveGraph })
     return sum + Math.max(0, sold);
   }, 0);
 
-  // Create pie chart data
-  const chartData = {
-    labels: graphType === "sales" ? ["UPI", "CASH"] : ["Current Stock", "Sold"],
-    datasets: [
-      {
-        data: graphType === "sales" 
-          ? [filteredData.UPI, filteredData.CASH] 
-          : [filteredData.stock, filteredData.sold || 0],
-        backgroundColor: graphType === "sales" 
-          ? ["rgba(59, 130, 246, 0.8)", "rgba(16, 185, 129, 0.8)"]
-          : ["rgba(139, 92, 246, 0.8)", "rgba(34, 197, 94, 0.8)"],
-        borderColor: graphType === "sales"
-          ? ["rgb(37, 99, 235)", "rgb(5, 150, 105)"]
-          : ["rgb(124, 58, 237)", "rgb(22, 163, 74)"],
-        borderWidth: 2,
-      },
-    ],
-  };
-  
+  // Build a time series for line/bar charts
+  const buildTimeSeries = (from, to) => {
+    const labels = [];
+    const upi = [];
+    const cash = [];
+    const stock = [];
+    const sold = [];
 
-  const options = {
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: {
-      legend: {
-        position: "bottom",
-        labels: {
-          padding: 20,
-          font: {
-            size: 12,
-            weight: "500",
+    const start = from ? new Date(from) : new Date(new Date().setDate(new Date().getDate() - 6));
+    const end = to ? new Date(to) : new Date();
+
+    for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+      const iso = d.toISOString().split('T')[0];
+      labels.push(d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }));
+
+      let v;
+      if (activeTab === 'saved') {
+        v = findSavedGraphData(iso, selectedProduct, graphType) || { UPI: 0, CASH: 0, stock: 0, sold: 0 };
+      } else if (activeTab === 'historical') {
+        v = generateHistoricalData(iso, selectedProduct, graphType);
+      } else {
+        // live
+        const todayIso = new Date().toISOString().split('T')[0];
+        if (iso === todayIso) {
+          if (selectedProduct === 'all') {
+            v = graphType === 'sales'
+              ? { UPI: safeTotals.UPI || 0, CASH: safeTotals.CASH || 0 }
+              : {
+                  stock: safeProducts.reduce((s, p) => s + (p.quantity || 0), 0),
+                  sold: safeProducts.reduce((s, p) => s + Math.max(0, (p.initial_stock || p.initialStock || p.quantity) - p.quantity), 0)
+                };
+          } else {
+            const p = safeProducts.find(pp => pp.id == selectedProduct);
+            v = p
+              ? (graphType === 'sales'
+                  ? { UPI: p.upi_sales || 0, CASH: p.cash_sales || 0 }
+                  : { stock: p.quantity || 0, sold: Math.max(0, (p.initial_stock || p.initialStock || p.quantity) - p.quantity) })
+              : { UPI: 0, CASH: 0, stock: 0, sold: 0 };
+          }
+        } else {
+          v = generateHistoricalData(iso, selectedProduct, graphType);
+        }
+      }
+
+      upi.push(v.UPI || 0);
+      cash.push(v.CASH || 0);
+      stock.push(v.stock || 0);
+      sold.push(v.sold || 0);
+    }
+
+    return { labels, upi, cash, stock, sold };
+  };
+
+  // Create chart data based on selected chart type
+  const chartData = useMemo(() => {
+    if (chartType === 'doughnut') {
+      return {
+        labels: graphType === "sales" ? ["UPI", "CASH"] : ["Current Stock", "Sold"],
+        datasets: [
+          {
+            data: graphType === "sales" 
+              ? [filteredData.UPI, filteredData.CASH] 
+              : [filteredData.stock, filteredData.sold || 0],
+            backgroundColor: graphType === "sales" 
+              ? ["rgba(59, 130, 246, 0.8)", "rgba(16, 185, 129, 0.8)"]
+              : ["rgba(139, 92, 246, 0.8)", "rgba(34, 197, 94, 0.8)"],
+            borderColor: graphType === "sales"
+              ? ["rgb(37, 99, 235)", "rgb(5, 150, 105)"]
+              : ["rgb(124, 58, 237)", "rgb(22, 163, 74)"],
+            borderWidth: 2,
+          },
+        ],
+      };
+    }
+
+    const series = buildTimeSeries(dateFrom, dateTo);
+    if (chartType === 'line') {
+      return {
+        labels: series.labels,
+        datasets: graphType === 'sales'
+          ? [
+              {
+                label: 'UPI',
+                data: series.upi,
+                borderColor: 'rgb(59, 130, 246)',
+                backgroundColor: 'rgba(59, 130, 246, 0.15)',
+                tension: 0.4,
+                fill: true,
+                borderWidth: 2,
+                pointRadius: 2,
+              },
+              {
+                label: 'CASH',
+                data: series.cash,
+                borderColor: 'rgb(16, 185, 129)',
+                backgroundColor: 'rgba(16, 185, 129, 0.15)',
+                tension: 0.4,
+                fill: true,
+                borderWidth: 2,
+                pointRadius: 2,
+              },
+            ]
+          : [
+              {
+                label: 'Stock',
+                data: series.stock,
+                borderColor: 'rgb(139, 92, 246)',
+                backgroundColor: 'rgba(139, 92, 246, 0.15)',
+                tension: 0.4,
+                fill: true,
+                borderWidth: 2,
+                pointRadius: 2,
+              },
+              {
+                label: 'Sold',
+                data: series.sold,
+                borderColor: 'rgb(34, 197, 94)',
+                backgroundColor: 'rgba(34, 197, 94, 0.15)',
+                tension: 0.4,
+                fill: true,
+                borderWidth: 2,
+                pointRadius: 2,
+              },
+            ],
+      };
+    }
+
+    // bar
+    return {
+      labels: series.labels,
+      datasets: graphType === 'sales'
+        ? [
+            {
+              label: 'UPI',
+              data: series.upi,
+              backgroundColor: 'rgba(59, 130, 246, 0.8)',
+              borderColor: 'rgb(37, 99, 235)',
+              borderWidth: 1,
+            },
+            {
+              label: 'CASH',
+              data: series.cash,
+              backgroundColor: 'rgba(16, 185, 129, 0.8)',
+              borderColor: 'rgb(5, 150, 105)',
+              borderWidth: 1,
+            },
+          ]
+        : [
+            {
+              label: 'Stock',
+              data: series.stock,
+              backgroundColor: 'rgba(139, 92, 246, 0.8)',
+              borderColor: 'rgb(124, 58, 237)',
+              borderWidth: 1,
+            },
+            {
+              label: 'Sold',
+              data: series.sold,
+              backgroundColor: 'rgba(34, 197, 94, 0.8)',
+              borderColor: 'rgb(22, 163, 74)',
+              borderWidth: 1,
+            },
+          ],
+    };
+  }, [chartType, graphType, filteredData, dateFrom, dateTo, activeTab, selectedProduct, products, totals]);
+
+  const chartOptions = useMemo(() => {
+    const base = {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          position: "bottom",
+          labels: {
+            padding: 20,
+            font: { size: 12, weight: "500" },
+          },
+        },
+        tooltip: {
+          backgroundColor: "rgba(0, 0, 0, 0.8)",
+          padding: 12,
+          cornerRadius: 8,
+          titleFont: { size: 14, weight: "bold" },
+          bodyFont: { size: 13 },
+        },
+      },
+    };
+
+    if (chartType === 'doughnut') {
+      return {
+        ...base,
+        cutout: "60%",
+        plugins: {
+          ...base.plugins,
+          tooltip: {
+            ...base.plugins.tooltip,
+            callbacks: {
+              label: function (context) {
+                const label = context.label || '';
+                const value = context.parsed || 0;
+                return graphType === 'sales' ? `${label}: ₹${value}` : `${label}: ${value} items`;
+              },
+            },
+          },
+        },
+      };
+    }
+
+    return {
+      ...base,
+      scales: {
+        x: { ticks: { maxRotation: 0, autoSkip: true } },
+        y: {
+          beginAtZero: true,
+          ticks: {
+            callback: (v) => (graphType === 'sales' ? `₹${v}` : `${v}`),
           },
         },
       },
-      tooltip: {
-        backgroundColor: "rgba(0, 0, 0, 0.8)",
-        padding: 12,
-        cornerRadius: 8,
-        titleFont: {
-          size: 14,
-          weight: "bold",
-        },
-        bodyFont: {
-          size: 13,
-        },
-        callbacks: {
-          label: function(context) {
-            const label = context.label || '';
-            const value = context.parsed || 0;
-            if (graphType === "sales") {
-              return `${label}: ₹${value}`;
-            } else {
-              return `${label}: ${value} items`;
-            }
-          }
-        }
-      },
-    },
-    cutout: "60%",
-  };
+      animation: { duration: 800 },
+    };
+  }, [chartType, graphType]);
 
   const handleProductChange = (e) => {
     setSelectedProduct(e.target.value);
@@ -370,14 +546,14 @@ function GraphPage({ totals, products, onClearData, graphHistory, onSaveGraph })
 
   const handleRefresh = () => {
     console.log('Refresh button clicked!');
-    // Set refresh state to show zero values
     setIsRefreshed(true);
-    // Reset filters
     setSelectedProduct("all");
     setDateFrom("");
     setDateTo("");
     setGraphType("sales");
-    console.log('Graph refreshed - showing zero values');
+    setChartType("doughnut");
+    setActiveTab("live");
+    console.log('Graph refreshed - filters reset');
   };
   
   // Handle saving current graph
@@ -644,7 +820,7 @@ function GraphPage({ totals, products, onClearData, graphHistory, onSaveGraph })
               </button>
             </div>
             
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4 pr-20">
+            <div className="flex flex-col justify-between items-start mb-6 gap-4">
               <div>
                 <h3 className="text-xl font-bold text-gray-900">Statistics</h3>
                 <p className="text-gray-600 text-sm mt-1">Viewing: {selectedProductName}</p>
@@ -654,8 +830,17 @@ function GraphPage({ totals, products, onClearData, graphHistory, onSaveGraph })
                   </p>
                 )}
               </div>
-              <div className="flex flex-wrap gap-3 w-full md:w-auto">
-                {/* Graph Type Filter */}
+
+              {/* Data Tabs */}
+              <div className="flex bg-gray-100 rounded-lg overflow-hidden">
+                <button onClick={() => setActiveTab('live')} className={`px-4 py-2 text-sm font-medium transition-colors ${activeTab==='live' ? 'bg-blue-600 text-white' : 'text-gray-700 hover:text-gray-900'}`}>Live Data</button>
+                <button onClick={() => setActiveTab('historical')} className={`px-4 py-2 text-sm font-medium transition-colors ${activeTab==='historical' ? 'bg-blue-600 text-white' : 'text-gray-700 hover:text-gray-900'}`}>Historical</button>
+                <button onClick={() => setActiveTab('saved')} className={`px-4 py-2 text-sm font-medium transition-colors ${activeTab==='saved' ? 'bg-blue-600 text-white' : 'text-gray-700 hover:text-gray-900'}`}>Saved Data</button>
+              </div>
+
+              {/* First Row: Data Type and Chart Type */}
+              <div className="flex flex-wrap gap-3 w-full">
+                {/* Data Type (Sales/Stock) */}
                 <select
                   value={graphType}
                   onChange={handleGraphTypeChange}
@@ -663,6 +848,18 @@ function GraphPage({ totals, products, onClearData, graphHistory, onSaveGraph })
                 >
                   <option value="sales">Sales</option>
                   <option value="stock">Stock</option>
+                </select>
+
+                {/* Chart Type */}
+                <select
+                  value={chartType}
+                  onChange={(e) => setChartType(e.target.value)}
+                  className="flex-1 md:flex-none px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  title="Chart Type"
+                >
+                  <option value="doughnut">Doughnut</option>
+                  <option value="line">Line</option>
+                  <option value="bar">Bar</option>
                 </select>
 
                 {/* Product Filter */}
@@ -678,41 +875,53 @@ function GraphPage({ totals, products, onClearData, graphHistory, onSaveGraph })
                     </option>
                   ))}
                 </select>
+              </div>
 
+              {/* Second Row: Date Range */}
+              <div className="flex flex-wrap gap-3 w-full items-center">
+                <span className="text-sm font-medium text-gray-600">Date Range:</span>
                 {/* Date From */}
                 <input
                   type="date"
                   value={dateFrom}
                   onChange={(e) => setDateFrom(e.target.value)}
-                  className="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="flex-1 md:flex-none px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   title="From Date"
                 />
-
+                <span className="text-sm text-gray-600">to</span>
                 {/* Date To */}
                 <input
                   type="date"
                   value={dateTo}
                   onChange={(e) => setDateTo(e.target.value)}
-                  className="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="flex-1 md:flex-none px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   title="To Date"
                 />
               </div>
             </div>
 
-            <div className="h-80 flex items-center justify-center">
-              {filteredData.total > 0 || 
-               (graphType === "sales" && (filteredData.UPI > 0 || filteredData.CASH > 0)) ||
-               (graphType === "stock" && (filteredData.stock > 0 || filteredData.sold > 0)) ? (
-                <Doughnut data={chartData} options={options} />
-              ) : (
-                <div className="text-center text-gray-500">
-                  <svg className="w-16 h-16 mx-auto mb-4 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                  </svg>
-                  <p className="text-lg font-medium">No data to display</p>
-                  <p className="text-sm mt-1">No {graphType} data available for the selected criteria.</p>
-                </div>
-              )}
+            <div className="h-80 flex items-center justify-center mt-4">
+              {(() => {
+                const hasData = chartType === 'doughnut'
+                  ? (filteredData.total > 0 || (graphType === 'sales' && (filteredData.UPI > 0 || filteredData.CASH > 0)) || (graphType === 'stock' && (filteredData.stock > 0 || filteredData.sold > 0)))
+                  : (chartData?.labels?.length > 0);
+
+                if (!hasData) {
+                  return (
+                    <div className="text-center text-gray-500">
+                      <svg className="w-16 h-16 mx-auto mb-4 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                      </svg>
+                      <p className="text-lg font-medium">No data to display</p>
+                      <p className="text-sm mt-1">No {graphType} data available for the selected criteria.</p>
+                    </div>
+                  );
+                }
+
+                if (chartType === 'doughnut') return <Doughnut data={chartData} options={chartOptions} />;
+                if (chartType === 'line') return <Line data={chartData} options={chartOptions} />;
+                return <Bar data={chartData} options={chartOptions} />;
+              })()}
             </div>
           </div>
 

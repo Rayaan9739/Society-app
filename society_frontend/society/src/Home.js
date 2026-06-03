@@ -357,7 +357,10 @@ function Home({
     const newQuantity = prompt("Enter new stock quantity:", product.quantity);
     if (!newQuantity) return;
 
-    if (!isNaN(newPrice) && !isNaN(newQuantity)) {
+    const newGst = prompt("Enter GST (%):", product.gst || 18);
+    if (!newGst) return;
+
+    if (!isNaN(newPrice) && !isNaN(newQuantity) && !isNaN(newGst)) {
       // FIXED: Get current payment method properly
       const currentPaymentMethod = product.paymentMethod || "UPI";
 
@@ -367,6 +370,7 @@ function Home({
         price: parseFloat(newPrice),
         quantity: parseInt(newQuantity),
         initial_stock: parseInt(newQuantity),
+        gst: parseFloat(newGst),
         paymentMethod: currentPaymentMethod,
         img: product.img,
       };
@@ -519,11 +523,11 @@ function Home({
               return (
                 <div
                   key={p.id}
-                  className="lg:w-1/4 md:w-1/2 p-4 w-full product-menu"
+                  className="lg:w-1/5 md:w-1/2 sm:w-1/2 p-3 w-full product-menu"
                 >
                   {/* Product Card */}
                   <div
-                    className={`bg-gray-200 border-2 border-black rounded-lg p-4 shadow-lg ${
+                    className={`bg-gray-200 border-2 border-black rounded-lg p-3 shadow-lg ${
                       p.quantity === 0 ? "opacity-70" : ""
                     }`}
                   >
@@ -598,7 +602,7 @@ function Home({
                     </div>
 
                     {/* Product Image */}
-                    <div className="block relative h-48 rounded overflow-hidden">
+                    <div className="block relative h-32 rounded overflow-hidden">
                       <img
                         alt={p.name}
                         className="object-cover object-center w-full h-full block"
@@ -607,27 +611,32 @@ function Home({
                     </div>
 
                     {/* Product Details */}
-                    <div className="mt-4">
-                      <h3 className="text-gray-700 text-xs tracking-widest title-font mb-1">
+                    <div className="mt-2">
+                      <h3 className="text-gray-700 text-xs tracking-widest title-font mb-1 truncate">
                         {p.category}
                       </h3>
-                      <h2 className="text-gray-900 title-font text-lg font-medium">
+                      <h2 className="text-gray-900 title-font text-sm font-medium truncate">
                         {p.name}
                       </h2>
 
                       {/* Product Price */}
-                      <p className="mt-1 text-gray-800 font-semibold">
+                      <p className="mt-1 text-gray-800 font-semibold text-xs">
                         Price: ₹{p.price}
                       </p>
 
+                      {/* GST Display */}
+                      <p className="mt-1 text-purple-600 font-semibold text-xs">
+                        GST: {p.gst || 18}%
+                      </p>
+
                       {/* Sales Total */}
-                      <p className="mt-1 text-blue-600 font-semibold">
+                      <p className="mt-1 text-blue-600 font-semibold text-xs">
                         Sales: ₹{productTotal.toFixed(2)}
                       </p>
 
                       {/* Stock Information */}
                       <div className="mt-2">
-                        <div className="flex items-center text-sm text-blue-600 font-medium">
+                        <div className="flex items-center text-xs text-blue-600 font-medium">
                           <span>Stocks: </span>
                           <span
                             className={`ml-1 font-bold ${
@@ -638,11 +647,11 @@ function Home({
                                 : "text-green-600"
                             }`}
                           >
-                            {p.quantity} available
+                            {p.quantity}
                           </span>
                         </div>
-                        <div className="text-sm text-gray-600">
-                          Sold: {quantitySold} units
+                        <div className="text-xs text-gray-600">
+                          Sold: {quantitySold}
                         </div>
                       </div>
 
@@ -660,13 +669,13 @@ function Home({
                       >
                         <button
                           onClick={(e) => togglePaymentDropdown(p.id, e)}
-                          className={`border-2 rounded px-3 py-1 font-medium transition-colors ${
+                          className={`border-2 rounded px-2 py-1 font-medium transition-colors text-xs ${
                             hasPaymentMethod
                               ? "border-gray-400 bg-white text-gray-800 hover:bg-gray-100"
                               : "border-red-400 bg-red-50 text-red-800 hover:bg-red-100"
                           }`}
                         >
-                          Payment: {displayPaymentMethod}
+                          {displayPaymentMethod}
                         </button>
 
                         {/* Payment Method Dropdown */}
@@ -689,27 +698,27 @@ function Home({
                       </div>
 
                       {/* Add/Reduce Buttons */}
-                      <div className="mt-2 flex space-x-2">
+                      <div className="mt-2 flex space-x-1">
                         <button
                           onClick={() => handleAdd(p.id)}
                           disabled={p.quantity === 0 || !hasPaymentMethod}
-                          className={`px-3 py-1 text-white rounded font-medium ${
+                          className={`flex-1 px-2 py-1 text-white rounded font-medium text-xs ${
                             p.quantity === 0 || !hasPaymentMethod
                               ? "bg-gray-500 cursor-not-allowed border-2 border-gray-700"
                               : "bg-green-600 hover:bg-green-700 border-2 border-green-800"
                           }`}
                         >
                           {p.quantity === 0
-                            ? "Out of Stock"
+                            ? "OOS"
                             : !hasPaymentMethod
-                            ? "Select Payment"
+                            ? "Select"
                             : "Add"}
                         </button>
 
                         <button
                           onClick={() => handleReduce(p.id)}
                           disabled={quantitySold <= 0 || !hasPaymentMethod}
-                          className={`px-3 py-1 text-white rounded font-medium ${
+                          className={`flex-1 px-2 py-1 text-white rounded font-medium text-xs ${
                             quantitySold <= 0 || !hasPaymentMethod
                               ? "bg-gray-500 cursor-not-allowed border-2 border-gray-700"
                               : "bg-red-600 hover:bg-red-700 border-2 border-red-800"

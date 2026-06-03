@@ -8,6 +8,7 @@ function Stocks({ products, onAddProduct }) {
     category: "",
     price: "",
     quantity: "",
+    gst: "18",
     img: ""
   });
   const [imagePreview, setImagePreview] = useState("");
@@ -23,6 +24,7 @@ function Stocks({ products, onAddProduct }) {
       category: "",
       price: "",
       quantity: "",
+      gst: "18",
       img: ""
     });
     setImagePreview("");
@@ -81,6 +83,7 @@ function Stocks({ products, onAddProduct }) {
       category: formData.category,
       price: parseFloat(formData.price),
       quantity: parseInt(formData.quantity),
+      gst: parseFloat(formData.gst || 18),
       img: formData.img || "/image/default-product.png"
     };
 
@@ -178,6 +181,9 @@ function Stocks({ products, onAddProduct }) {
                     Sale price
                   </th>
                   <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    GST (%)
+                  </th>
+                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Quantity
                   </th>
                 </tr>
@@ -235,6 +241,9 @@ function Stocks({ products, onAddProduct }) {
                         </td>
                         <td className="px-6 py-4 text-right">
                           <span className="text-sm font-medium text-gray-900">₹{salePrice.toFixed(2)}</span>
+                        </td>
+                        <td className="px-6 py-4 text-right">
+                          <span className="text-sm text-gray-900">{(product.gst ?? 18)}%</span>
                         </td>
                         <td className="px-6 py-4 text-right">
                           <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
@@ -312,6 +321,25 @@ function Stocks({ products, onAddProduct }) {
                   placeholder="Enter price"
                   min="0"
                   step="0.01"
+                  required
+                />
+              </div>
+
+              {/* GST */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  GST (%) *
+                </label>
+                <input
+                  type="number"
+                  name="gst"
+                  value={formData.gst}
+                  onChange={handleInputChange}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  placeholder="Enter GST percentage"
+                  min="0"
+                  max="100"
+                  step="0.1"
                   required
                 />
               </div>

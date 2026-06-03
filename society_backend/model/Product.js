@@ -16,6 +16,13 @@ const productSchema = new mongoose.Schema({
     required: true,
     min: 0
   },
+  gst: {
+    type: Number,
+    required: true,
+    min: 0,
+    max: 100,
+    default: 18
+  },
   quantity: {
     type: Number,
     required: true,

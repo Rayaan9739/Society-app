@@ -77,6 +77,7 @@ function Sales({ products, totals }) {
           slNo: index + 1,
           productId: product.id,
           productName: product.name || 'Unknown Product',
+          gst: parseFloat(product.gst || 18),
           quantitySold: totalQuantitySold,
           upiAmount: parseFloat(upiSales.toFixed(2)),
           cashAmount: parseFloat(cashSales.toFixed(2)),
@@ -162,6 +163,7 @@ function Sales({ products, totals }) {
               <th>SL.No</th>
               <th>Product Name</th>
               <th>Quantity Sold</th>
+              <th>GST (%)</th>
               <th>UPI (₹)</th>
               <th>CASH (₹)</th>
               <th>Total (₹)</th>
@@ -173,6 +175,7 @@ function Sales({ products, totals }) {
                 <td>${item.slNo}</td>
                 <td>${item.productName}</td>
                 <td>${item.quantitySold}</td>
+                <td>${(item.gst ?? 18)}%</td>
                 <td>₹${item.upiAmount.toFixed(2)}</td>
                 <td>₹${item.cashAmount.toFixed(2)}</td>
                 <td>₹${item.total.toFixed(2)}</td>
@@ -181,6 +184,7 @@ function Sales({ products, totals }) {
             <tr class="total-row">
               <td colspan="2">GRAND TOTAL</td>
               <td>${currentGrandTotals.quantitySold}</td>
+              <td>-</td>
               <td>₹${currentGrandTotals.upiAmount.toFixed(2)}</td>
               <td>₹${currentGrandTotals.cashAmount.toFixed(2)}</td>
               <td>₹${currentGrandTotals.total.toFixed(2)}</td>
@@ -248,7 +252,8 @@ function Sales({ products, totals }) {
               <th style="border: 1px solid #ddd; padding: 8px; text-align: left;">SL.No</th>
               <th style="border: 1px solid #ddd; padding: 8px; text-align: left;">Product Name</th>
               <th style="border: 1px solid #ddd; padding: 8px; text-align: right;">Quantity Sold</th>
-              <th style="border: 1px solid #ddd; padding: 8px; text-align: right;">UPI (₹)</th>
+              <th style="border: 1px solid #ddd; padding: 8px; text-align: right;">GST (%)</th>
+              <th style="border: 1px solid #ddd; padding: 8px; text-align: right;">UPI (₹)</th
               <th style="border: 1px solid #ddd; padding: 8px; text-align: right;">CASH (₹)</th>
               <th style="border: 1px solid #ddd; padding: 8px; text-align: right;">Total (₹)</th>
             </tr>
@@ -258,8 +263,9 @@ function Sales({ products, totals }) {
               <tr style="border: 1px solid #ddd;">
                 <td style="border: 1px solid #ddd; padding: 8px;">${item.slNo}</td>
                 <td style="border: 1px solid #ddd; padding: 8px;">${item.productName}</td>
-                <td style="border: 1px solid #ddd; padding: 8px; text-align: right;">${item.quantitySold}</td>
-                <td style="border: 1px solid #ddd; padding: 8px; text-align: right;">₹${item.upiAmount.toFixed(2)}</td>
+                <td style=\"border: 1px solid #ddd; padding: 8px; text-align: right;\">${item.quantitySold}</td>
+                <td style=\"border: 1px solid #ddd; padding: 8px; text-align: right;\">${(item.gst ?? 18)}%</td>
+                <td style=\"border: 1px solid #ddd; padding: 8px; text-align: right;\">₹${item.upiAmount.toFixed(2)}</td>
                 <td style="border: 1px solid #ddd; padding: 8px; text-align: right;">₹${item.cashAmount.toFixed(2)}</td>
                 <td style="border: 1px solid #ddd; padding: 8px; text-align: right;">₹${item.total.toFixed(2)}</td>
               </tr>
@@ -267,6 +273,7 @@ function Sales({ products, totals }) {
             <tr style="background-color: #27ae60; color: white; font-weight: bold;">
               <td style="border: 1px solid #ddd; padding: 8px;" colspan="2">GRAND TOTAL</td>
               <td style="border: 1px solid #ddd; padding: 8px; text-align: right;">${currentGrandTotals.quantitySold}</td>
+              <td style="border: 1px solid #ddd; padding: 8px; text-align: right;">-</td>
               <td style="border: 1px solid #ddd; padding: 8px; text-align: right;">₹${currentGrandTotals.upiAmount.toFixed(2)}</td>
               <td style="border: 1px solid #ddd; padding: 8px; text-align: right;">₹${currentGrandTotals.cashAmount.toFixed(2)}</td>
               <td style="border: 1px solid #ddd; padding: 8px; text-align: right;">₹${currentGrandTotals.total.toFixed(2)}</td>
